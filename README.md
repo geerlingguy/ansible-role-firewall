@@ -92,6 +92,13 @@ firewall_enable_ipv6: true
 
 Set to `false` to disable configuration of ip6tables (for example, if your `GRUB_CMDLINE_LINUX` contains `ipv6.disable=1`).
 
+```yaml
+firewall_iptables: "iptables"
+firewall_ip6tables: "ip6tables"
+```
+
+The iptables commands used when applying the firewall. By default the role auto-detects the working frontend: if the system's default `iptables` frontend can't talk to the kernel (e.g. the legacy backend was removed by a newer kernel), it falls back to the nftables frontend (`iptables-nft` / `ip6tables-nft`), installing it as needed.
+
 ## Dependencies
 
 None.

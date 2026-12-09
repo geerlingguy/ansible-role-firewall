@@ -15,6 +15,9 @@ galaxy_info:
     - name: Ubuntu
       versions:
         - all
+    - name: RedHat
+      versions:
+        - "10"
   galaxy_tags:
     - networking
     - system
