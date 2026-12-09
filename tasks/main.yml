@@ -2,10 +2,32 @@
 - name: Ensure iptables is present.
   package: name=iptables state=present
 
+- name: Check whether the default iptables frontend works.
+  # On some systems the legacy iptables kernel backend is gone, so only the
+  # nftables frontend (iptables-nft) can manage the firewall tables.
+  command: iptables -L -n
+  register: firewall_ipt_probe
+  changed_when: false
+  failed_when: false
+
+- name: Set the iptables binary to use.
+  set_fact:
+    firewall_iptables: "{{ 'iptables-nft' if firewall_ipt_probe.rc != 0 else 'iptables' }}"
+
+- name: Ensure iptables-nft is present.
+  package:
+    name: iptables-nft
+    state: present
+  when: firewall_iptables == "iptables-nft"
+
+- name: Set the ip6tables binary to use.
+  set_fact:
+    firewall_ip6tables: "{{ 'ip6tables-nft' if firewall_iptables == 'iptables-nft' else 'ip6tables' }}"
+
 - name: Flush iptables the first time playbook runs.
-  command: >
-    iptables -F
-    creates=/etc/firewall.bash
+  command:
+    cmd: "{{ firewall_iptables }} -F"
+    creates: /etc/firewall.bash
 
 - name: Copy firewall script into place.
   template:

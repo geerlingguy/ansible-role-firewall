@@ -1,5 +1,5 @@
 #!/bin/bash
-# iptables firewall.
+# {{ firewall_iptables }} firewall.
 #
 # This file should be located at /etc/firewall.bash, and is meant to work with
 # the `geerlingguy.firewall` Ansible role.
@@ -25,47 +25,47 @@ done
 fi
 
 # Set the default rules.
-iptables -P INPUT ACCEPT
-iptables -P FORWARD ACCEPT
-iptables -P OUTPUT ACCEPT
+{{ firewall_iptables }} -P INPUT ACCEPT
+{{ firewall_iptables }} -P FORWARD ACCEPT
+{{ firewall_iptables }} -P OUTPUT ACCEPT
 
 {% if firewall_flush_rules_and_chains %}
 # Remove all rules and chains.
-iptables -t nat -F
-iptables -t mangle -F
-iptables -F
-iptables -X
+{{ firewall_iptables }} -t nat -F
+{{ firewall_iptables }} -t mangle -F
+{{ firewall_iptables }} -F
+{{ firewall_iptables }} -X
 {% endif %}
 
 # Accept traffic from loopback interface (localhost).
-iptables -A INPUT -i lo -j ACCEPT
+{{ firewall_iptables }} -A INPUT -i lo -j ACCEPT
 
 # Forwarded ports.
 {# Add a rule for each forwarded port #}
 {% for forwarded_port in firewall_forwarded_tcp_ports %}
-iptables -t nat -I PREROUTING -p tcp --dport {{ forwarded_port.src }} -j REDIRECT --to-port {{ forwarded_port.dest }}
-iptables -t nat -I OUTPUT -p tcp -o lo --dport {{ forwarded_port.src }} -j REDIRECT --to-port {{ forwarded_port.dest }}
+{{ firewall_iptables }} -t nat -I PREROUTING -p tcp --dport {{ forwarded_port.src }} -j REDIRECT --to-port {{ forwarded_port.dest }}
+{{ firewall_iptables }} -t nat -I OUTPUT -p tcp -o lo --dport {{ forwarded_port.src }} -j REDIRECT --to-port {{ forwarded_port.dest }}
 {% endfor %}
 {% for forwarded_port in firewall_forwarded_udp_ports %}
-iptables -t nat -I PREROUTING -p udp --dport {{ forwarded_port.src }} -j REDIRECT --to-port {{ forwarded_port.dest }}
-iptables -t nat -I OUTPUT -p udp -o lo --dport {{ forwarded_port.src }} -j REDIRECT --to-port {{ forwarded_port.dest }}
+{{ firewall_iptables }} -t nat -I PREROUTING -p udp --dport {{ forwarded_port.src }} -j REDIRECT --to-port {{ forwarded_port.dest }}
+{{ firewall_iptables }} -t nat -I OUTPUT -p udp -o lo --dport {{ forwarded_port.src }} -j REDIRECT --to-port {{ forwarded_port.dest }}
 {% endfor %}
 
 # Open ports.
 {# Add a rule for each open port #}
 {% for port in firewall_allowed_tcp_ports %}
-iptables -A INPUT -p tcp -m tcp --dport {{ port }} -j ACCEPT
+{{ firewall_iptables }} -A INPUT -p tcp -m tcp --dport {{ port }} -j ACCEPT
 {% endfor %}
 {% for port in firewall_allowed_udp_ports %}
-iptables -A INPUT -p udp -m udp --dport {{ port }} -j ACCEPT
+{{ firewall_iptables }} -A INPUT -p udp -m udp --dport {{ port }} -j ACCEPT
 {% endfor %}
 
 # Accept icmp ping requests.
-iptables -A INPUT -p icmp --icmp-type echo-request -j ACCEPT
+{{ firewall_iptables }} -A INPUT -p icmp --icmp-type echo-request -j ACCEPT
 
 # Allow NTP traffic for time synchronization.
-iptables -A OUTPUT -p udp --dport 123 -j ACCEPT
-iptables -A INPUT -p udp --sport 123 -j ACCEPT
+{{ firewall_iptables }} -A OUTPUT -p udp --dport 123 -j ACCEPT
+{{ firewall_iptables }} -A INPUT -p udp --sport 123 -j ACCEPT
 
 # Additional custom rules.
 {% for rule in firewall_additional_rules %}
@@ -73,52 +73,52 @@ iptables -A INPUT -p udp --sport 123 -j ACCEPT
 {% endfor %}
 
 # Allow established connections:
-iptables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
+{{ firewall_iptables }} -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
 
 # Log EVERYTHING (ONLY for Debug).
-# iptables -A INPUT -j LOG
+# {{ firewall_iptables }} -A INPUT -j LOG
 
 {% if firewall_log_dropped_packets %}
 # Log other incoming requests (all of which are dropped) at 15/minute max.
-iptables -A INPUT -m limit --limit 15/minute -j LOG --log-level 7 --log-prefix "Dropped by firewall: "
+{{ firewall_iptables }} -A INPUT -m limit --limit 15/minute -j LOG --log-level 7 --log-prefix "Dropped by firewall: "
 {% endif %}
 
 # Drop all other traffic.
-iptables -A INPUT -j DROP
+{{ firewall_iptables }} -A INPUT -j DROP
 
 {% if firewall_enable_ipv6 %}
-# Configure IPv6 if ip6tables is present.
-if [ -x "$(which ip6tables 2>/dev/null)" ]; then
+# Configure IPv6 if {{ firewall_ip6tables }} is present.
+if [ -x "$(which {{ firewall_ip6tables }} 2>/dev/null)" ]; then
 
 {% if firewall_flush_rules_and_chains %}
   # Remove all rules and chains.
-  ip6tables -F
-  ip6tables -X
+  {{ firewall_ip6tables }} -F
+  {{ firewall_ip6tables }} -X
 {% endif %}
 
   # Accept traffic from loopback interface (localhost).
-  ip6tables -A INPUT -i lo -j ACCEPT
+  {{ firewall_ip6tables }} -A INPUT -i lo -j ACCEPT
 
   # Open ports.
 {# Add a rule for each open port #}
 {% for port in firewall_allowed_tcp_ports %}
-  ip6tables -A INPUT -p tcp -m tcp --dport {{ port }} -j ACCEPT
+  {{ firewall_ip6tables }} -A INPUT -p tcp -m tcp --dport {{ port }} -j ACCEPT
 {% endfor %}
 {% for port in firewall_allowed_udp_ports %}
-  ip6tables -A INPUT -p udp -m udp --dport {{ port }} -j ACCEPT
+  {{ firewall_ip6tables }} -A INPUT -p udp -m udp --dport {{ port }} -j ACCEPT
 {% endfor %}
 
   # Accept ICMPv6 message types necessary for SLAAC plus echo request/reply
-  ip6tables -A INPUT -p ipv6-icmp --icmpv6-type 128 -j ACCEPT  # Echo Request
-  ip6tables -A INPUT -p ipv6-icmp --icmpv6-type 129 -j ACCEPT  # Echo Reply
-  ip6tables -A INPUT -p ipv6-icmp --icmpv6-type 133 -j ACCEPT  # Router Solicitation
-  ip6tables -A INPUT -p ipv6-icmp --icmpv6-type 134 -j ACCEPT  # Router Advertisement
-  ip6tables -A INPUT -p ipv6-icmp --icmpv6-type 135 -j ACCEPT  # Neighbor Solicitation
-  ip6tables -A INPUT -p ipv6-icmp --icmpv6-type 136 -j ACCEPT  # Neighbor Advertisement
+  {{ firewall_ip6tables }} -A INPUT -p ipv6-icmp --icmpv6-type 128 -j ACCEPT  # Echo Request
+  {{ firewall_ip6tables }} -A INPUT -p ipv6-icmp --icmpv6-type 129 -j ACCEPT  # Echo Reply
+  {{ firewall_ip6tables }} -A INPUT -p ipv6-icmp --icmpv6-type 133 -j ACCEPT  # Router Solicitation
+  {{ firewall_ip6tables }} -A INPUT -p ipv6-icmp --icmpv6-type 134 -j ACCEPT  # Router Advertisement
+  {{ firewall_ip6tables }} -A INPUT -p ipv6-icmp --icmpv6-type 135 -j ACCEPT  # Neighbor Solicitation
+  {{ firewall_ip6tables }} -A INPUT -p ipv6-icmp --icmpv6-type 136 -j ACCEPT  # Neighbor Advertisement
 
   # Allow NTP traffic for time synchronization.
-  ip6tables -A OUTPUT -p udp --dport 123 -j ACCEPT
-  ip6tables -A INPUT -p udp --sport 123 -j ACCEPT
+  {{ firewall_ip6tables }} -A OUTPUT -p udp --dport 123 -j ACCEPT
+  {{ firewall_ip6tables }} -A INPUT -p udp --sport 123 -j ACCEPT
 
   # Additional custom rules.
 {% for rule in firewall_ip6_additional_rules %}
@@ -126,18 +126,18 @@ if [ -x "$(which ip6tables 2>/dev/null)" ]; then
 {% endfor %}
 
   # Allow established connections:
-  ip6tables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
+  {{ firewall_ip6tables }} -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
 
   # Log EVERYTHING (ONLY for Debug).
-  # ip6tables -A INPUT -j LOG
+  # {{ firewall_ip6tables }} -A INPUT -j LOG
 
 {% if firewall_log_dropped_packets %}
   # Log other incoming requests (all of which are dropped) at 15/minute max.
-  ip6tables -A INPUT -m limit --limit 15/minute -j LOG --log-level 7 --log-prefix "Dropped by firewall: "
+  {{ firewall_ip6tables }} -A INPUT -m limit --limit 15/minute -j LOG --log-level 7 --log-prefix "Dropped by firewall: "
 {% endif %}
 
   # Drop all other traffic.
-  ip6tables -A INPUT -j DROP
+  {{ firewall_ip6tables }} -A INPUT -j DROP
 
 fi
 {% endif %}

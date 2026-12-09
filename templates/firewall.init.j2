@@ -23,9 +23,9 @@ case "$1" in
     ;;
   stop)
     echo "Stopping firewall."
-    iptables -F
-    if [ -x "$(which ip6tables 2>/dev/null)" ]; then
-        ip6tables -F
+    {{ firewall_iptables }} -F
+    if [ -x "$(which {{ firewall_ip6tables }} 2>/dev/null)" ]; then
+        {{ firewall_ip6tables }} -F
     fi
     ;;
   restart)
@@ -33,9 +33,9 @@ case "$1" in
     /etc/firewall.bash
     ;;
   status)
-    echo -e "`iptables -L -n`"
+    echo -e "`{{ firewall_iptables }} -L -n`"
     EXIT=4 # program or service status is unknown
-    NUMBER_OF_RULES=$(iptables-save | grep '^\-' | wc -l)
+    NUMBER_OF_RULES=$({{ firewall_iptables }}-save | grep '^\-' | wc -l)
     if [ 0 -eq $NUMBER_OF_RULES ]; then
         EXIT=3 # program is not running
     else
